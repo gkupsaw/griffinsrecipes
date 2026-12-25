@@ -16,6 +16,16 @@ export default function HomePage() {
   const [groups, setGroups] = useState<Group[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
+  const [redirected, setRedirected] = useState(false);
+
+  // The original griffins-recipes site sends every visitor here with ?from=old
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("from") === "old") {
+      setRedirected(true);
+      // Drop it from the address, so it isn't bookmarked or shared
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -59,6 +69,14 @@ export default function HomePage() {
               animate={{ opacity: 1 }}
               transition={{ duration: 0.5 }}
             >
+              {redirected && (
+                <p
+                  role="status"
+                  className="bg-blue-100 border border-blue-400 text-black px-4 py-3 rounded w-full"
+                >
+                  You were redirected from the old site.
+                </p>
+              )}
               <h1 className="text-3xl md:text-8xl">Groups</h1>
               {failed && (
                 <p>Could not load the groups. Refresh to try again.</p>
