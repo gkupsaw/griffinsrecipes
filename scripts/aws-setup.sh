@@ -6,7 +6,6 @@ set -euo pipefail
 
 export AWS_REGION=us-east-1 AWS_DEFAULT_REGION=us-east-1
 STACK=amplify-griffinsrecipesgroups-prod-sandbox-59806014ab
-ROLE_STACK=griffinsrecipes-groups-github
 
 cd "$(dirname "$0")/.."
 
@@ -31,10 +30,7 @@ npx ampx sandbox --once --identifier prod
 aws cloudformation describe-stacks --stack-name "$STACK" --query "Stacks[0].StackStatus" --output text
 
 echo "3/4 Creating the GitHub deploy role..."
-aws cloudformation deploy --stack-name "$ROLE_STACK" \
-  --template-file infra/github-deploy-role.yaml \
-  --capabilities CAPABILITY_NAMED_IAM --no-fail-on-empty-changeset
-ROLE_ARN=$(aws cloudformation describe-stacks --stack-name "$ROLE_STACK" --query "Stacks[0].Outputs[0].OutputValue" --output text)
+bash scripts/aws-role.sh
 
 echo "4/4 Admin login..."
 if [ -n "$ADMIN_EMAIL" ]; then
@@ -52,5 +48,4 @@ else
 fi
 
 echo
-echo "All done. Deploy role:"
-echo "$ROLE_ARN"
+echo "All done."

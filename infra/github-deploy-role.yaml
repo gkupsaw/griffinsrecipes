@@ -4,9 +4,12 @@ Description: >
   site's Amplify outputs. It cannot see the original griffins-recipes stack.
 
 Parameters:
-  Repository:
+  # GitHub adds the owner and repo IDs for repos created after mid-2026. The IDs
+  # are public (api.github.com/repos/gkupsaw/griffinsrecipes) and never change.
+  # An update keeps a parameter's old value, so rename this one to change it.
+  GitHubSubject:
     Type: String
-    Default: gkupsaw/griffinsrecipes
+    Default: repo:gkupsaw@49242547/griffinsrecipes@1511538259:ref:refs/heads/main
   StackPrefix:
     Type: String
     Default: amplify-griffinsrecipesgroups-prod-sandbox-59806014ab
@@ -27,7 +30,7 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: !Sub repo:${Repository}:ref:refs/heads/main
+                token.actions.githubusercontent.com:sub: !Ref GitHubSubject
       Policies:
         - PolicyName: read-amplify-outputs
           PolicyDocument:
