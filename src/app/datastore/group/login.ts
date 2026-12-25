@@ -52,16 +52,16 @@ async function cognito<T>(
     headers,
     body,
   });
-  const result = await response.json().catch(() => ({}));
+  const result = (await response.json().catch(() => ({}))) as {
+    message?: string;
+    __type?: string;
+  };
   if (!response.ok) {
     const error = new Error(result.message ?? `${action} failed`);
-    error.name =
-      String(result.__type ?? "")
-        .split("#")
-        .at(-1) || "Error";
+    error.name = (result.__type ?? "").split("#").at(-1) || "Error";
     throw error;
   }
-  return result;
+  return result as T;
 }
 
 /** Creates the login, or finds it if an earlier attempt stopped after creating it. */
