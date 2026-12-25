@@ -50,7 +50,6 @@ export default function GroupPage() {
   > | null>(null);
   const [access, setAccess] = useState<Access>(VISITOR);
   const [hasLogin, setHasLogin] = useState(false);
-  const [signingIn, setSigningIn] = useState(false);
 
   const sortAuthors = (authorA: string, authorB: string) =>
     MISC_AUTHOR === authorA
@@ -191,19 +190,6 @@ export default function GroupPage() {
                     )}
                   </div>
                 )}
-                {!editor &&
-                  hasLogin &&
-                  (signingIn ? (
-                    <GroupSignIn groupId={groupId} />
-                  ) : (
-                    <button
-                      type="button"
-                      className="hover:underline hover:underline-offset-4"
-                      onClick={() => setSigningIn(true)}
-                    >
-                      Group sign in
-                    </button>
-                  ))}
                 <motion.div
                   id="Public recipes title"
                   className="flex flex-row w-full items-stretch"
@@ -313,6 +299,21 @@ export default function GroupPage() {
                         ))}
                     </ul>
                   </>
+                )}
+                {!editor && (
+                  <motion.div
+                    className="flex flex-col items-center gap-2 w-full px-4 mt-8"
+                    key="signin"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.5 }}
+                  >
+                    <p>
+                      Sign in to see this group&apos;s private recipes or add
+                      your own
+                    </p>
+                    <GroupSignIn groupId={groupId} hasLogin={hasLogin} />
+                  </motion.div>
                 )}
               </>
             )}

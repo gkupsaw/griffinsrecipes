@@ -4,12 +4,25 @@ import { useState } from "react";
 import { UserDAO } from "../datastore/user/cognito";
 
 /** Asks for a group's shared password, then reloads the page as that group. */
-export function GroupSignIn({ groupId }: { groupId: string }) {
+export function GroupSignIn({
+  groupId,
+  hasLogin = true,
+}: {
+  groupId: string;
+  /** Pass false when the admin hasn't set a password yet, to say so. */
+  hasLogin?: boolean;
+}) {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   async function submit() {
+    if (!hasLogin) {
+      setError(
+        "This group doesn't have a password yet. Ask Griffin to set one.",
+      );
+      return;
+    }
     setBusy(true);
     setError("");
     try {
