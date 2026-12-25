@@ -3,6 +3,7 @@
 import { Authenticator } from "@aws-amplify/ui-react";
 import "@aws-amplify/ui-react/styles.css";
 import { Icon } from "@iconify/react";
+import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useState } from "react";
 import { GroupDAO } from "../datastore/group";
 import Footer from "../footer";
@@ -96,121 +97,139 @@ function AdminPanel({ signOut }: { signOut?: () => void }) {
     run(() => GroupDAO.delete(group.id), `Deleted "${group.name}".`);
   }
 
+  const loading = groups === null && !message;
+
   return (
-    <main className="font-mono flex flex-col gap-8 w-full max-w-full">
-      <h1 className="text-center md:text-5xl text-3xl">Groups</h1>
-
-      <form
-        className="flex flex-col sm:flex-row gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const name = newName.trim();
-          if (!name || busy) return;
-          run(async () => {
-            await GroupDAO.create(name);
-            setNewName("");
-          }, `Created "${name}". Copy its link to share it.`);
-        }}
-      >
-        <input
-          aria-label="New group name"
-          className="bg-gray-800 p-2 rounded-sm flex-grow"
-          placeholder="New group name"
-          maxLength={80}
-          value={newName}
-          onChange={(e) => setNewName(e.target.value)}
-        />
-        <button
-          type="submit"
-          className={blue}
-          disabled={busy || groups === null || !newName.trim()}
+    <AnimatePresence mode="wait">
+      {loading ? (
+        <motion.div
+          key="loading"
+          className="flex justify-center"
+          initial={{ opacity: 1 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.5 }}
         >
-          Create group
-        </button>
-      </form>
+          <Icon icon="eos-icons:bubble-loading" style={{ fontSize: "128px" }} />
+        </motion.div>
+      ) : (
+        <motion.main
+          key="content"
+          className="font-mono flex flex-col gap-8 w-full max-w-full"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.5 }}
+        >
+          <h1 className="text-center md:text-5xl text-3xl">Groups</h1>
 
-      <p role="status" className="text-center text-sm min-h-5">
-        {message}
-      </p>
-
-      {groups === null && !message && (
-        <Icon
-          icon="eos-icons:bubble-loading"
-          className="self-center"
-          style={{ fontSize: "128px" }}
-        />
-      )}
-      {groups?.length === 0 && (
-        <p className="text-center">No groups yet. Create one above.</p>
-      )}
-      <ul className="flex flex-col gap-4">
-        {groups?.map((group) => (
-          <li
-            key={group.id}
-            className="bg-gray-800 rounded-sm p-4 flex flex-col gap-3"
+          <form
+            className="flex flex-col sm:flex-row gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const name = newName.trim();
+              if (!name || busy) return;
+              run(async () => {
+                await GroupDAO.create(name);
+                setNewName("");
+              }, `Created "${name}". Copy its link to share it.`);
+            }}
           >
-            <a
-              className="text-xl hover:underline hover:underline-offset-4 wrap-break-word"
-              href={groupHref(group.id)}
+            <input
+              aria-label="New group name"
+              className="bg-gray-800 p-2 rounded-sm flex-grow"
+              placeholder="New group name"
+              maxLength={80}
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+            />
+            <button
+              type="submit"
+              className={blue}
+              disabled={busy || groups === null || !newName.trim()}
             >
-              {group.name}
-            </a>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                className={blue}
-                disabled={busy}
-                onClick={() => copyLink(group)}
-              >
-                Copy link
-              </button>
-              <button
-                type="button"
-                className={yellow}
-                disabled={busy}
-                onClick={() => rename(group)}
-              >
-                Rename
-              </button>
-              <button
-                type="button"
-                className={yellow}
-                disabled={busy}
-                onClick={() => sync(group)}
-              >
-                Sync recipe list
-              </button>
-              <button
-                type="button"
-                className={red}
-                disabled={busy}
-                onClick={() => remove(group)}
-              >
-                Delete
-              </button>
-            </div>
-          </li>
-        ))}
-      </ul>
+              Create group
+            </button>
+          </form>
 
-      <hr />
-      <div className="flex flex-wrap gap-2 justify-center">
-        <button
-          type="button"
-          className={yellow}
-          disabled={busy}
-          onClick={() => {
-            if (window.confirm("Download ALL groups? This may take a while.")) {
-              run(downloadEverything, "Download ready.");
-            }
-          }}
-        >
-          Download all
-        </button>
-        <button type="button" className={red} onClick={() => signOut?.()}>
-          Sign out
-        </button>
-      </div>
-    </main>
+          <p role="status" className="text-center text-sm min-h-5">
+            {message}
+          </p>
+
+          {groups?.length === 0 && (
+            <p className="text-center">No groups yet. Create one above.</p>
+          )}
+          <ul className="flex flex-col gap-4">
+            {groups?.map((group) => (
+              <li
+                key={group.id}
+                className="bg-gray-800 rounded-sm p-4 flex flex-col gap-3"
+              >
+                <a
+                  className="text-xl hover:underline hover:underline-offset-4 wrap-break-word"
+                  href={groupHref(group.id)}
+                >
+                  {group.name}
+                </a>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className={blue}
+                    disabled={busy}
+                    onClick={() => copyLink(group)}
+                  >
+                    Copy link
+                  </button>
+                  <button
+                    type="button"
+                    className={yellow}
+                    disabled={busy}
+                    onClick={() => rename(group)}
+                  >
+                    Rename
+                  </button>
+                  <button
+                    type="button"
+                    className={yellow}
+                    disabled={busy}
+                    onClick={() => sync(group)}
+                  >
+                    Sync recipe list
+                  </button>
+                  <button
+                    type="button"
+                    className={red}
+                    disabled={busy}
+                    onClick={() => remove(group)}
+                  >
+                    Delete
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          <hr />
+          <div className="flex flex-wrap gap-2 justify-center">
+            <button
+              type="button"
+              className={yellow}
+              disabled={busy}
+              onClick={() => {
+                if (
+                  window.confirm("Download ALL groups? This may take a while.")
+                ) {
+                  run(downloadEverything, "Download ready.");
+                }
+              }}
+            >
+              Download all
+            </button>
+            <button type="button" className={red} onClick={() => signOut?.()}>
+              Sign out
+            </button>
+          </div>
+        </motion.main>
+      )}
+    </AnimatePresence>
   );
 }
