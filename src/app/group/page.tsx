@@ -1,15 +1,20 @@
 "use client";
 
 import { Icon } from "@iconify/react";
-import { AuthUser } from "aws-amplify/auth";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { GroupDAO } from "../datastore/group";
 import { RecipeMetaDataDAO } from "../datastore/recipe/metadata";
-import { UserDAO } from "../datastore/user/cognito";
+import {
+  type Access,
+  canEdit,
+  UserDAO,
+  VISITOR,
+} from "../datastore/user/cognito";
 import Footer from "../footer";
 import { getGroupIdFromUrl, importHref, recipeHref } from "../routes";
 import { RecipeMetaData } from "../types/recipe/metadata";
+import { GroupSignIn } from "./sign_in";
 
 const MISC_AUTHOR = "Misc";
 
@@ -43,7 +48,9 @@ export default function GroupPage() {
     string,
     Recipe[]
   > | null>(null);
-  const [user, setUser] = useState<AuthUser | null>(null);
+  const [access, setAccess] = useState<Access>(VISITOR);
+  const [hasLogin, setHasLogin] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
 
   const sortAuthors = (authorA: string, authorB: string) =>
     MISC_AUTHOR === authorA
@@ -62,14 +69,17 @@ export default function GroupPage() {
       setGroupId(id);
 
       try {
-        setGroupName((await GroupDAO.getInfo(id)).name);
+        const info = await GroupDAO.getInfo(id);
+        setGroupName(info.name);
+        setHasLogin(info.hasLogin === true);
       } catch (e) {
         console.warn(e);
         setNotFound(true);
         return;
       }
 
-      const currentUser = await UserDAO.getCurrentUser();
+      const currentAccess = await UserDAO.getAccess();
+      setAccess(currentAccess);
 
       async function loadRecipes(
         isPrivate: boolean,
@@ -96,7 +106,7 @@ export default function GroupPage() {
           console.warn(e);
         });
 
-      if (UserDAO.isAuthenticated(currentUser)) {
+      if (canEdit(currentAccess, id)) {
         await loadRecipes(true)
           .then(setPrivateRecipes)
           .catch((e) => {
@@ -104,14 +114,12 @@ export default function GroupPage() {
             console.warn(e);
           });
       }
-
-      setUser(currentUser);
     })();
   }, []);
 
   const loading =
     groupId === null || groupName === null || publicRecipes === null;
-  const authenticated = UserDAO.isAuthenticated(user);
+  const editor = canEdit(access, groupId);
 
   if (notFound) {
     return (
@@ -157,8 +165,8 @@ export default function GroupPage() {
                     {groupTitle(groupName)}
                   </h1>
                 </motion.div>
-                {authenticated && (
-                  <div className="flex flex-row w-full justify-center">
+                {editor && (
+                  <div className="flex flex-col w-full items-center gap-4">
                     <motion.a
                       className="text-nowrap w-fit text-xl md:text-xl text-center bg-blue-900 hover:bg-blue-700 py-2 px-4 rounded cursor-pointer"
                       href={importHref(groupId)}
@@ -169,8 +177,33 @@ export default function GroupPage() {
                     >
                       Upload or edit recipes
                     </motion.a>
+                    {access.role === "group" && (
+                      <button
+                        type="button"
+                        className="hover:underline hover:underline-offset-4"
+                        onClick={async () => {
+                          await UserDAO.signOut();
+                          window.location.reload();
+                        }}
+                      >
+                        Sign out
+                      </button>
+                    )}
                   </div>
                 )}
+                {!editor &&
+                  hasLogin &&
+                  (signingIn ? (
+                    <GroupSignIn groupId={groupId} />
+                  ) : (
+                    <button
+                      type="button"
+                      className="hover:underline hover:underline-offset-4"
+                      onClick={() => setSigningIn(true)}
+                    >
+                      Group sign in
+                    </button>
+                  ))}
                 <motion.div
                   id="Public recipes title"
                   className="flex flex-row w-full items-stretch"

@@ -1,14 +1,18 @@
 "use client";
 
 import { Icon } from "@iconify/react";
-import { AuthUser } from "aws-amplify/auth";
 import { AnimatePresence, motion } from "framer-motion";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { RecipeDataDAO } from "../datastore/recipe/data";
 import { RecipeImageDAO } from "../datastore/recipe/image";
 import { RecipeMetaDataDAO } from "../datastore/recipe/metadata";
-import { UserDAO } from "../datastore/user/cognito";
+import {
+  type Access,
+  canEdit,
+  UserDAO,
+  VISITOR,
+} from "../datastore/user/cognito";
 import Footer from "../footer";
 import defaultRecipeImage from "../img/default.png";
 import {
@@ -40,7 +44,7 @@ export default function RecipePage() {
   const [recipeImageNotFound, setRecipeImageNotFound] =
     useState<boolean>(false);
   const [isPrivate, setIsPrivate] = useState<boolean>(false);
-  const [user, setUser] = useState<AuthUser | null>(null);
+  const [access, setAccess] = useState<Access>(VISITOR);
 
   useEffect(() => {
     async function loadData() {
@@ -57,6 +61,14 @@ export default function RecipePage() {
 
       const privateParam = searchParams.get("private") === "true";
       setIsPrivate(privateParam);
+
+      const currentAccess = await UserDAO.getAccess();
+      setAccess(currentAccess);
+      if (privateParam && !canEdit(currentAccess, id)) {
+        // The group page is where people sign in
+        window.location.replace(groupHref(id));
+        return;
+      }
 
       await RecipeDataDAO.get(id, recipeName, privateParam)
         .then(setRecipeData)
@@ -75,10 +87,6 @@ export default function RecipePage() {
     }
 
     loadData();
-
-    (async () => {
-      setUser(await UserDAO.getCurrentUser());
-    })();
   }, []);
 
   const loading =
@@ -245,7 +253,7 @@ export default function RecipePage() {
                     ))}
                   </ul>
                 </div>
-                {recipeData && UserDAO.isAuthenticated(user) && (
+                {recipeData && canEdit(access, groupId) && (
                   <>
                     <motion.a
                       className="flex-1 hover:underline hover:underline-offset-4 text-center"

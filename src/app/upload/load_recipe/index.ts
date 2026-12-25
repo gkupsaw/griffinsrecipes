@@ -1,4 +1,4 @@
-import { UserDAO } from "@/app/datastore/user/cognito";
+import { canEdit, UserDAO } from "@/app/datastore/user/cognito";
 import {
   extractSessionRecipe,
   loadSessionRecipe,
@@ -18,7 +18,6 @@ export async function loadRecipe(
   groupId: string,
   recipeState: RecipeData,
   recipeMetaData: RecipeMetaData,
-  setUser: (user: Awaited<ReturnType<typeof UserDAO.getCurrentUser>>) => void,
   setRecipeState: (value: RecipeData) => void,
   setRecipeMetaData: (value: RecipeMetaData) => void,
   setRecipeImage: (value: File | string | null) => void,
@@ -26,10 +25,7 @@ export async function loadRecipe(
 ): Promise<Alert[]> {
   const alerts: Alert[] = [];
 
-  const currentUser = await UserDAO.getCurrentUser();
-  setUser(currentUser);
-
-  if (UserDAO.isAuthenticated(currentUser)) {
+  if (canEdit(await UserDAO.getAccess(), groupId)) {
     const sessionRecipe = await extractSessionRecipe(
       groupId,
       recipeState.recipeName,

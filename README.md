@@ -6,10 +6,15 @@ A multi-group version of [griffins-recipes](https://github.com/gkupsaw/griffins-
 
 | Who | Can do |
 | --- | --- |
-| Admin (the only login) | Create, rename and delete groups; add, edit and delete recipes; see private recipes |
-| Everyone else | See the list of groups on the home page, and each group's public recipes |
+| Admin (one login) | Create, rename and delete groups; set each group's password; change every group's recipes |
+| Someone with a group's password | See that group's private recipes; add, edit and delete its recipes |
+| Everyone else | See the list of groups, and each group's public recipes |
 
-- `amplify/`: Cognito login (self sign-up is off) and the S3 bucket. The file layout and access rules are in `amplify/storage/resource.ts`.
+The admin signs in at `/admin`. Groups sign in on their own page, with just a password.
+
+Each group's password belongs to one Cognito login that carries the group's ID. AWS turns that ID into a session tag, and the S3 policy in `amplify/backend.ts` only allows paths that contain it, so one group can't reach another's files even by skipping the app.
+
+- `amplify/`: Cognito logins (self sign-up is off) and the S3 bucket. The file layout and access rules are in `amplify/storage/resource.ts`.
 - `cloudflare/recipe-import/`: the Worker behind "Import a recipe from another website".
 - `infra/github-deploy-role.yaml`: the AWS role GitHub Actions uses to build the site.
 - GitHub Pages hosts the site. A push to `main` deploys it.
@@ -50,11 +55,15 @@ You need AWS credentials for your account. `bash scripts/aws-setup.sh` does step
    - `AWS_DEPLOY_ROLE_ARN`: the ARN from step 2
    - `NEXT_PUBLIC_RECIPE_IMPORT_URL`: `https://griffinsrecipes-import.gkup.workers.dev`
 
-5. In the AWS console, open the new Cognito user pool and create one user with your email. You choose the real password at first sign-in.
+5. Create one user in the new Cognito user pool with your email, and add it to the `ADMINS` group. You choose the real password at first sign-in.
 
 6. Run the "Deploy Next.js site to Pages" workflow from the Actions tab. Until `AWS_DEPLOY_ROLE_ARN` is set, the workflow skips itself.
 
 `npx ampx sandbox delete --identifier prod` deletes the live site's login and storage. Don't run it unless you mean to.
+
+### Changing anything in `amplify/`
+
+A push doesn't update AWS. Run `bash scripts/aws-setup.sh` again from the new code first, then merge.
 
 ### Moving to another URL
 
