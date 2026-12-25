@@ -1,0 +1,46 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Read-only role that lets GitHub Actions in gkupsaw/griffinsrecipes look up this
+  site's Amplify outputs. It cannot see the original griffins-recipes stack.
+
+Parameters:
+  Repository:
+    Type: String
+    Default: gkupsaw/griffinsrecipes
+  StackPrefix:
+    Type: String
+    Default: amplify-griffinsrecipesgroups-prod-sandbox-59806014ab
+
+Resources:
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: griffinsrecipes-groups-github
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              # Already in the account: the original site's workflow uses it.
+              Federated: !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub repo:${Repository}:ref:refs/heads/main
+      Policies:
+        - PolicyName: read-amplify-outputs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - cloudformation:DescribeStacks
+                  - cloudformation:GetTemplateSummary
+                  - cloudformation:DescribeStackResources
+                  - cloudformation:ListStackResources
+                Resource: !Sub arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${StackPrefix}*
+
+Outputs:
+  RoleArn:
+    Value: !GetAtt DeployRole.Arn

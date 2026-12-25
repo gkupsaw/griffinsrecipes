@@ -1,0 +1,288 @@
+"use client";
+
+import { Icon } from "@iconify/react";
+import { AuthUser } from "aws-amplify/auth";
+import { AnimatePresence, motion } from "framer-motion";
+import { useEffect, useState } from "react";
+import { GroupDAO } from "../datastore/group";
+import { RecipeMetaDataDAO } from "../datastore/recipe/metadata";
+import { UserDAO } from "../datastore/user/cognito";
+import Footer from "../footer";
+import { getGroupIdFromUrl, importHref, recipeHref } from "../routes";
+import { RecipeMetaData } from "../types/recipe/metadata";
+
+const MISC_AUTHOR = "Misc";
+
+const gray = {
+  primary: "bg-gray-800",
+  secondary: "bg-gray-500",
+};
+
+const listClass =
+  "list-inside text-center justify-items-center gap-[4px] flex flex-col";
+const inputClass = `text-sm/6 text-center justify-items-center ${gray.primary} p-2 my-1 rounded-sm`;
+
+type Recipe = {
+  readonly recipeName: string;
+  readonly recipeMetaData: RecipeMetaData;
+};
+
+export default function GroupPage() {
+  const [groupId, setGroupId] = useState<string | null>(null);
+  const [groupName, setGroupName] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
+  const [publicRecipes, setPublicRecipes] = useState<Record<
+    string,
+    Recipe[]
+  > | null>(null);
+  const [privateRecipes, setPrivateRecipes] = useState<Record<
+    string,
+    Recipe[]
+  > | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
+
+  const sortAuthors = (authorA: string, authorB: string) =>
+    MISC_AUTHOR === authorA
+      ? 1
+      : MISC_AUTHOR === authorB
+        ? -1
+        : authorA.localeCompare(authorB);
+
+  useEffect(() => {
+    (async () => {
+      const id = getGroupIdFromUrl();
+      if (id === null) {
+        setNotFound(true);
+        return;
+      }
+      setGroupId(id);
+
+      try {
+        setGroupName((await GroupDAO.getInfo(id)).name);
+      } catch (e) {
+        console.warn(e);
+        setNotFound(true);
+        return;
+      }
+
+      const currentUser = await UserDAO.getCurrentUser();
+
+      async function loadRecipes(
+        isPrivate: boolean,
+      ): Promise<Record<string, Recipe[]>> {
+        return Object.entries(
+          await RecipeMetaDataDAO.getAll(id as string, isPrivate),
+        )
+          .map(([recipeName, recipeMetaData]) => ({
+            recipeName,
+            recipeMetaData,
+          }))
+          .sort((a, b) => a.recipeName.localeCompare(b.recipeName))
+          .reduce((acc: Record<string, Recipe[]>, recipe) => {
+            const author = recipe.recipeMetaData.recipeAuthor ?? MISC_AUTHOR;
+            return { ...acc, [author]: [...(acc[author] ?? []), recipe] };
+          }, {});
+      }
+
+      await loadRecipes(false)
+        .then(setPublicRecipes)
+        .catch((e) => {
+          window.alert(`Could not load public recipes.`);
+          setPublicRecipes({});
+          console.warn(e);
+        });
+
+      if (UserDAO.isAuthenticated(currentUser)) {
+        await loadRecipes(true)
+          .then(setPrivateRecipes)
+          .catch((e) => {
+            window.alert(`Could not load private recipes.`);
+            console.warn(e);
+          });
+      }
+
+      setUser(currentUser);
+    })();
+  }, []);
+
+  const loading =
+    groupId === null || groupName === null || publicRecipes === null;
+  const authenticated = UserDAO.isAuthenticated(user);
+
+  if (notFound) {
+    return (
+      <div className="font-mono flex flex-col items-center justify-center min-h-screen p-8 gap-4 text-center">
+        <h1 className="text-3xl">Group not found</h1>
+        <p>Check that you have the full link, or ask Griffin for a new one.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="font-mono flex flex-grow flex-col items-center justify-items-center min-h-screen sm:pt-20 sm:pl-20 sm:pr-20">
+      <main className="flex flex-col row-start-2 justify-items-center flex-grow">
+        <div
+          id="Recipes"
+          className="flex flex-grow flex-col w-full gap-[24px] row-start-2 justify-items-center text-center justify-center"
+        >
+          <AnimatePresence mode="wait">
+            {loading ? (
+              <motion.div
+                key="loading"
+                initial={{ opacity: 1 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.5 }}
+              >
+                <Icon
+                  icon="eos-icons:bubble-loading"
+                  style={{ fontSize: "128px" }}
+                />
+              </motion.div>
+            ) : (
+              <>
+                <motion.div
+                  id="Recipes title"
+                  className="flex flex-row w-full items-stretch"
+                  key="title"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.5 }}
+                >
+                  <h1 className="flex-grow text-3xl md:text-8xl wrap-break-word">
+                    {groupName}
+                  </h1>
+                </motion.div>
+                {authenticated && (
+                  <div className="flex flex-row w-full justify-center">
+                    <motion.a
+                      className="text-nowrap w-fit text-xl md:text-xl text-center bg-blue-900 hover:bg-blue-700 py-2 px-4 rounded cursor-pointer"
+                      href={importHref(groupId)}
+                      key="uploadlink"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      transition={{ duration: 0.5, delay: 0.5 }}
+                    >
+                      Upload or edit recipes
+                    </motion.a>
+                  </div>
+                )}
+                <motion.div
+                  id="Public recipes title"
+                  className="flex flex-row w-full items-stretch"
+                  key="public-title"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.5 }}
+                >
+                  <p className="flex-grow text-xl md:text-3xl">Public</p>
+                </motion.div>
+                <ul className={listClass}>
+                  {Object.entries(publicRecipes)
+                    .sort(([a], [b]) => sortAuthors(a, b))
+                    .map(([author, recipes], i) => (
+                      <div key={author}>
+                        <motion.div
+                          id="Public author title"
+                          className="flex flex-row w-full items-stretch mb-4"
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          transition={{ duration: 0.5, delay: i * 0.25 }}
+                        >
+                          <p className="flex-grow text-xl">{author}</p>
+                        </motion.div>
+                        {recipes.map((recipe, j) => (
+                          <motion.li
+                            key={recipe.recipeName}
+                            className={inputClass}
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            transition={{
+                              duration: 0.5,
+                              delay: i * 0.25 + j * 0.25,
+                            }}
+                          >
+                            <a
+                              className="hover:underline hover:underline-offset-4 text-center text-xl p-8"
+                              href={recipeHref(
+                                groupId,
+                                recipe.recipeName,
+                                false,
+                              )}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              {recipe.recipeName}
+                            </a>
+                          </motion.li>
+                        ))}
+                      </div>
+                    ))}
+                </ul>
+                {privateRecipes && (
+                  <>
+                    <motion.div
+                      id="Private recipes title"
+                      className="flex flex-row w-full items-stretch"
+                      key="private-title"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      transition={{ duration: 0.5 }}
+                    >
+                      <p className="flex-grow text-xl md:text-3xl">Private</p>
+                    </motion.div>
+                    <ul className={listClass}>
+                      {Object.entries(privateRecipes)
+                        .sort(([a], [b]) => sortAuthors(a, b))
+                        .map(([author, recipes], i) => (
+                          <div key={author}>
+                            <motion.div
+                              id="Private author title"
+                              className="flex flex-row w-full items-stretch mb-4"
+                              initial={{ opacity: 0 }}
+                              animate={{ opacity: 1 }}
+                              transition={{ duration: 0.5, delay: i * 0.25 }}
+                            >
+                              <p className="flex-grow text-xl text-center">
+                                {author}
+                              </p>
+                            </motion.div>
+                            {recipes.map((recipe, j) => (
+                              <motion.li
+                                key={recipe.recipeName}
+                                className={inputClass}
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                transition={{
+                                  duration: 0.5,
+                                  delay: i * 0.25 + j * 0.25,
+                                }}
+                              >
+                                <a
+                                  className="hover:underline hover:underline-offset-4 text-center text-xl p-8"
+                                  href={recipeHref(
+                                    groupId,
+                                    recipe.recipeName,
+                                    true,
+                                  )}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  {recipe.recipeName}
+                                </a>
+                              </motion.li>
+                            ))}
+                          </div>
+                        ))}
+                    </ul>
+                  </>
+                )}
+              </>
+            )}
+          </AnimatePresence>
+        </div>
+      </main>
+      <Footer hasHome={authenticated} />
+    </div>
+  );
+}

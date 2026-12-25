@@ -1,0 +1,3 @@
+echo "====== Running Pre-Push Checks ======"
+
+bash scripts/next-lint.sh
