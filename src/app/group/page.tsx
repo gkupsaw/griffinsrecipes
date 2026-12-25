@@ -22,6 +22,10 @@ const listClass =
   "list-inside text-center justify-items-center gap-[4px] flex flex-col";
 const inputClass = `text-sm/6 text-center justify-items-center ${gray.primary} p-2 my-1 rounded-sm`;
 
+/** "Kupsaws" becomes "Kupsaws recipes"; "Mom's recipes" stays as it is. */
+const groupTitle = (name: string) =>
+  /\brecipes$/i.test(name) ? name : `${name} recipes`;
+
 type Recipe = {
   readonly recipeName: string;
   readonly recipeMetaData: RecipeMetaData;
@@ -150,7 +154,7 @@ export default function GroupPage() {
                   transition={{ duration: 0.5 }}
                 >
                   <h1 className="flex-grow text-3xl md:text-8xl wrap-break-word">
-                    {groupName}
+                    {groupTitle(groupName)}
                   </h1>
                 </motion.div>
                 {authenticated && (
