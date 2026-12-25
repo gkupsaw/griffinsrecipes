@@ -15,7 +15,7 @@ const linkClass =
 export default function HomePage() {
   const [groups, setGroups] = useState<Group[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [authenticated, setAuthenticated] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [redirected, setRedirected] = useState(false);
 
   // The original griffins-recipes site sends every visitor here with ?from=old
@@ -29,8 +29,8 @@ export default function HomePage() {
 
   useEffect(() => {
     (async () => {
-      const isAdmin = UserDAO.isAuthenticated(await UserDAO.getCurrentUser());
-      setAuthenticated(isAdmin);
+      const isAdmin = (await UserDAO.getAccess()).role === "admin";
+      setIsAdmin(isAdmin);
       try {
         setGroups(
           await (isAdmin ? GroupDAO.getAll() : GroupDAO.getAllAsVisitor()),
@@ -101,7 +101,7 @@ export default function HomePage() {
                   ))}
                 </ul>
               )}
-              {authenticated && (
+              {isAdmin && (
                 <a className={linkClass} href={adminHref()}>
                   Create or manage groups
                 </a>

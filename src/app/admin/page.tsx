@@ -4,12 +4,15 @@ import { Authenticator } from "@aws-amplify/ui-react";
 import "@aws-amplify/ui-react/styles.css";
 import { Icon } from "@iconify/react";
 import { AnimatePresence, motion } from "framer-motion";
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { GroupDAO } from "../datastore/group";
+import { GroupLoginDAO, type Logins } from "../datastore/group/login";
+import { UserDAO } from "../datastore/user/cognito";
 import Footer from "../footer";
 import { groupHref } from "../routes";
 import type { Group } from "../types/group";
 import { downloadEverything, syncRecipeLists } from "./actions";
+import { isValidPassword, suggestPassword } from "./password";
 
 const buttonClass =
   "font-bold py-2 px-4 rounded text-sm cursor-pointer disabled:opacity-50 disabled:cursor-default";
@@ -21,20 +24,56 @@ export default function AdminPage() {
   return (
     <div className="font-sans flex flex-col items-center min-h-screen p-8 pb-20 gap-8 sm:p-20 md:px-[20%]">
       <Authenticator hideSignUp>
-        {({ signOut }) => <AdminPanel signOut={signOut} />}
+        {({ signOut }) => (
+          <AdminGate signOut={signOut}>
+            <AdminPanel signOut={signOut} />
+          </AdminGate>
+        )}
       </Authenticator>
       <Footer hasHome={true} />
     </div>
   );
 }
 
+/** The sign-in form above accepts any login, so check that this one is the admin. */
+function AdminGate({
+  signOut,
+  children,
+}: {
+  signOut?: () => void;
+  children: ReactNode;
+}) {
+  const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    UserDAO.getAccess().then(({ role }) => setIsAdmin(role === "admin"));
+  }, []);
+
+  if (isAdmin === null) {
+    return (
+      <Icon icon="eos-icons:bubble-loading" style={{ fontSize: "128px" }} />
+    );
+  }
+  if (isAdmin) return children;
+  return (
+    <div className="font-mono flex flex-col items-center gap-4 text-center">
+      <p>This page is only for the admin.</p>
+      <button type="button" className={blue} onClick={() => signOut?.()}>
+        Sign out and use the admin login
+      </button>
+    </div>
+  );
+}
+
 function AdminPanel({ signOut }: { signOut?: () => void }) {
   const [groups, setGroups] = useState<Group[] | null>(null);
+  const [logins, setLogins] = useState<Logins>({});
   const [newName, setNewName] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
   const refresh = useCallback(async () => {
+    setLogins(await GroupLoginDAO.getAll());
     setGroups(await GroupDAO.getAll());
   }, []);
 
@@ -72,6 +111,39 @@ function AdminPanel({ signOut }: { signOut?: () => void }) {
     const name = window.prompt("New group name", group.name)?.trim();
     if (name && name !== group.name) {
       run(() => GroupDAO.rename(group.id, name), `Renamed to "${name}".`);
+    }
+  }
+
+  function setPassword(group: Group) {
+    const rules =
+      "at least 8 characters, with a capital letter, a lowercase letter, a number and a symbol";
+    const password = window
+      .prompt(
+        `Password for "${group.name}". Use this one or type your own (${rules}).${logins[group.id] ? " The old password will stop working." : ""}`,
+        suggestPassword(),
+      )
+      ?.trim();
+    if (!password) return;
+    if (!isValidPassword(password)) {
+      setMessage(`Nothing changed. The password needs ${rules}.`);
+      return;
+    }
+    run(
+      () => GroupDAO.setPassword(group.id, password),
+      `The password for "${group.name}" is ${password} - save it now, because it can't be shown again.`,
+    );
+  }
+
+  function removeLogin(group: Group) {
+    if (
+      window.confirm(
+        `Remove the sign-in for "${group.name}"? Its recipes stay, but only you will be able to edit them or see the private ones.`,
+      )
+    ) {
+      run(
+        () => GroupDAO.removeLogin(group.id),
+        `Removed the sign-in for "${group.name}".`,
+      );
     }
   }
 
@@ -187,6 +259,24 @@ function AdminPanel({ signOut }: { signOut?: () => void }) {
                   >
                     Rename
                   </button>
+                  <button
+                    type="button"
+                    className={yellow}
+                    disabled={busy}
+                    onClick={() => setPassword(group)}
+                  >
+                    {logins[group.id] ? "Change password" : "Set password"}
+                  </button>
+                  {logins[group.id] && (
+                    <button
+                      type="button"
+                      className={red}
+                      disabled={busy}
+                      onClick={() => removeLogin(group)}
+                    >
+                      Remove sign-in
+                    </button>
+                  )}
                   <button
                     type="button"
                     className={yellow}

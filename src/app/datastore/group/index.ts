@@ -2,6 +2,7 @@ import type { Group, GroupInfo } from "@/app/types/group";
 import { list, remove } from "aws-amplify/storage";
 import { fileExists, readJson, writeJson } from "../json";
 import { RecipeMetaDataDAO } from "../recipe/metadata";
+import { GroupLoginDAO } from "./login";
 
 // Readable by visitors, so the home page can list every group.
 const INDEX_PATH = "group-info/groups.json";
@@ -58,9 +59,27 @@ export const GroupDAO = {
     return group;
   },
 
+  async updateInfo(
+    groupId: string,
+    changes: Partial<GroupInfo>,
+  ): Promise<void> {
+    const info = await this.getInfo(groupId);
+    await writeJson(infoPath(groupId), { ...info, ...changes });
+  },
+
+  async setPassword(groupId: string, password: string): Promise<void> {
+    await GroupLoginDAO.setPassword(groupId, password);
+    await this.updateInfo(groupId, { hasLogin: true });
+  },
+
+  async removeLogin(groupId: string): Promise<void> {
+    await GroupLoginDAO.remove(groupId);
+    await this.updateInfo(groupId, { hasLogin: false });
+  },
+
   async rename(groupId: string, name: string): Promise<void> {
     const groups = await this.getAll();
-    await writeJson(infoPath(groupId), { name } satisfies GroupInfo);
+    await this.updateInfo(groupId, { name });
     await writeJson(
       INDEX_PATH,
       groups.map((group) =>
@@ -71,6 +90,7 @@ export const GroupDAO = {
 
   async delete(groupId: string): Promise<void> {
     const groups = await this.getAll();
+    await GroupLoginDAO.remove(groupId);
 
     for (const folder of [
       "group-info",

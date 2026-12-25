@@ -4,5 +4,8 @@ export type Group = {
   readonly createdMilliseconds: number;
 };
 
-/** The part of a group that visitors with the link can read. */
-export type GroupInfo = Pick<Group, "name">;
+/** The part of a group that visitors can read. */
+export type GroupInfo = Pick<Group, "name"> & {
+  /** Whether the group has its own password. */
+  readonly hasLogin?: boolean;
+};
