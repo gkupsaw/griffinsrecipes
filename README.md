@@ -10,7 +10,7 @@ A multi-group version of [griffins-recipes](https://github.com/gkupsaw/griffins-
 | Someone with a group's password | See that group's private recipes; add, edit and delete its recipes |
 | Everyone else | See the list of groups, and each group's public recipes |
 
-The admin signs in at `/admin`. Groups sign in on their own page, with just a password.
+The admin signs in at `/admin`. Groups sign in on their own page, with just a password. A browser can stay signed in to several groups, and the admin, at once (`src/app/datastore/user/sessions.ts`).
 
 Each group's password belongs to one Cognito login that carries the group's ID. AWS turns that ID into a session tag, and the S3 policy in `amplify/backend.ts` only allows paths that contain it, so one group can't reach another's files even by skipping the app.
 

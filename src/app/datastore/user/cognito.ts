@@ -1,4 +1,5 @@
 import { fetchAuthSession, signIn, signOut } from "aws-amplify/auth";
+import { clearSlot, isGroupSlotActive, switchToSlot } from "./sessions";
 
 /** Who is using the site. AWS enforces this too, so it only decides what to show. */
 export type Access =
@@ -30,19 +31,34 @@ export const UserDAO = {
   async getAccess(): Promise<Access> {
     try {
       // A session from before logins had roles needs one refresh to pick its role up.
-      return (await readAccess(false)) ?? (await readAccess(true)) ?? VISITOR;
+      const access =
+        (await readAccess(false)) ?? (await readAccess(true)) ?? VISITOR;
+      if (access.role === "visitor" && isGroupSlotActive()) {
+        // This group's login ran out or its password changed. The admin may
+        // still be signed in.
+        switchToSlot("main");
+        return await this.getAccess();
+      }
+      return access;
     } catch (e) {
       console.warn(`Could not read the current session: ${e}`);
       return VISITOR;
     }
   },
 
-  /** Signs in with a group's shared password. Throws if it is wrong. */
+  /** Signs in with a group's shared password, and stays signed in to any others. Throws if it is wrong. */
   async signInToGroup(groupId: string, password: string): Promise<void> {
-    await signOut(); // Amplify refuses to switch between logins
-    await signIn({ username: groupLoginEmail(groupId), password });
+    switchToSlot({ groupId });
+    await clearSlot(); // Amplify refuses to sign in over an older login
+    try {
+      await signIn({ username: groupLoginEmail(groupId), password });
+    } catch (e) {
+      switchToSlot("main");
+      throw e;
+    }
   },
 
+  /** Signs out of the login this page is using, and leaves the others alone. */
   signOut,
 };
 

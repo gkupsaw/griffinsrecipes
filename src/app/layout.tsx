@@ -3,6 +3,7 @@
 import amplifyOutputs from "@/../amplify_outputs.json";
 import { Amplify } from "aws-amplify";
 import { Geist, Geist_Mono } from "next/font/google";
+import { setUpSessions } from "./datastore/user/sessions";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -36,3 +37,4 @@ export default function RootLayout({
 }
 
 Amplify.configure(amplifyOutputs);
+setUpSessions();
