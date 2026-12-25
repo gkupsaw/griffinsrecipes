@@ -3,10 +3,15 @@ import { list, remove } from "aws-amplify/storage";
 import { fileExists, readJson, writeJson } from "../json";
 import { RecipeMetaDataDAO } from "../recipe/metadata";
 
-const INDEX_PATH = "group-index/groups.json";
+// Readable by visitors, so the home page can list every group.
+const INDEX_PATH = "group-info/groups.json";
+// Where the list lived while groups were link-only. Copied over on first use.
+const OLD_INDEX_PATH = "group-index/groups.json";
+
+const byName = (groups: Group[]) =>
+  groups.sort((a, b) => a.name.localeCompare(b.name));
 const infoPath = (groupId: string) => `group-info/${groupId}/info.json`;
 
-/** 128 random bits: the ID is what keeps a link-only group private to people with the link. */
 function createGroupId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   return btoa(String.fromCharCode(...bytes))
@@ -21,11 +26,20 @@ export const GroupDAO = {
     return readJson<GroupInfo>(infoPath(groupId));
   },
 
-  /** Admin only. */
+  /** Every group, for visitors. Throws if the list cannot be read. */
+  async getAllAsVisitor(): Promise<Group[]> {
+    return byName(await readJson<Group[]>(INDEX_PATH));
+  },
+
+  /** Every group. Admin only, because it creates the list if it is missing. */
   async getAll(): Promise<Group[]> {
-    if (!(await fileExists(INDEX_PATH))) return [];
-    const groups = await readJson<Group[]>(INDEX_PATH);
-    return groups.sort((a, b) => a.name.localeCompare(b.name));
+    if (!(await fileExists(INDEX_PATH))) {
+      const groups = (await fileExists(OLD_INDEX_PATH))
+        ? await readJson<Group[]>(OLD_INDEX_PATH)
+        : [];
+      await writeJson(INDEX_PATH, groups);
+    }
+    return byName(await readJson<Group[]>(INDEX_PATH));
   },
 
   async create(name: string): Promise<Group> {

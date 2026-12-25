@@ -7,10 +7,7 @@ A multi-group version of [griffins-recipes](https://github.com/gkupsaw/griffins-
 | Who | Can do |
 | --- | --- |
 | Admin (the only login) | Create, rename and delete groups; add, edit and delete recipes; see private recipes |
-| Anyone with a group's link | See that group's public recipes |
-| Anyone else | Nothing. Groups are not listed anywhere, and storage does not let visitors list files |
-
-A group's link contains a random 128-bit ID. Anyone who has the link can open it or pass it on. To cut off access, delete the group.
+| Everyone else | See the list of groups on the home page, and each group's public recipes |
 
 - `amplify/`: Cognito login (self sign-up is off) and the S3 bucket. The file layout and access rules are in `amplify/storage/resource.ts`.
 - `cloudflare/recipe-import/`: the Worker behind "Import a recipe from another website".

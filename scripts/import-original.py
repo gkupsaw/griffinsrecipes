@@ -14,7 +14,8 @@ import tempfile
 OLD_STACK = "amplify-griffinsrecipes-gkupsaw-sandbox-660bc340db"
 NEW_STACK = "amplify-griffinsrecipesgroups-prod-sandbox-59806014ab"
 SITE = "https://www.griffinkupsaw.com/griffinsrecipes"
-INDEX = "group-index/groups.json"
+INDEX = "group-info/groups.json"
+OLD_INDEX = "group-index/groups.json"
 DATA = ["recipe-data", "private-recipe-data"]
 LISTS = ["recipe-metadata", "private-recipe-metadata"]
 
@@ -60,7 +61,7 @@ def write_json(bucket, key, value):
 
 
 def find_group(bucket, name):
-    groups = read_json(bucket, INDEX, [])
+    groups = read_json(bucket, INDEX, None) or read_json(bucket, OLD_INDEX, [])
     matches = [g for g in groups if g["name"].casefold() == name.casefold()]
     if len(matches) != 1:
         names = ", ".join(g["name"] for g in groups) or "none yet"

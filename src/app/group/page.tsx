@@ -282,7 +282,7 @@ export default function GroupPage() {
           </AnimatePresence>
         </div>
       </main>
-      <Footer hasHome={authenticated} />
+      <Footer hasHome={true} />
     </div>
   );
 }

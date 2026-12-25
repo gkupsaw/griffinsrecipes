@@ -22,7 +22,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      {/* Groups are link-only, so keep every page out of search engines */}
+      {/* Groups are listed on the site, but stay out of search engines */}
       <head>
         <meta name="robots" content="noindex, nofollow" />
       </head>
