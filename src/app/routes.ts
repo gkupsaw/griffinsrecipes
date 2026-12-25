@@ -9,7 +9,6 @@ function href(page: string, params: Record<string, string>): string {
 
 export const homeHref = () => "./";
 export const adminHref = () => "admin";
-export const signinHref = () => "signin";
 export const groupHref = (group: string) => href("group", { group });
 export const importHref = (group: string) => href("import", { group });
 export const uploadHref = (

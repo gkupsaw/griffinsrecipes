@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { GroupDAO } from "./datastore/group";
 import { UserDAO } from "./datastore/user/cognito";
 import Footer from "./footer";
-import { adminHref, groupHref, signinHref } from "./routes";
+import { adminHref, groupHref } from "./routes";
 import type { Group } from "./types/group";
 
 const linkClass =
@@ -34,7 +34,7 @@ export default function HomePage() {
   return (
     <div className="font-mono flex flex-col items-center min-h-screen p-8 sm:pt-20">
       <main className="flex flex-col flex-grow items-center justify-center gap-6 text-center w-full max-w-xl">
-        <h1 className="text-3xl md:text-8xl">Recipes</h1>
+        <h1 className="text-3xl md:text-8xl">Groups</h1>
         {groups === null &&
           (failed ? (
             <p>Could not load the groups. Refresh to try again.</p>
@@ -59,16 +59,9 @@ export default function HomePage() {
             ))}
           </ul>
         )}
-        {authenticated ? (
+        {authenticated && (
           <a className={linkClass} href={adminHref()}>
             Create or manage groups
-          </a>
-        ) : (
-          <a
-            className="hover:underline hover:underline-offset-4"
-            href={signinHref()}
-          >
-            Admin sign in
           </a>
         )}
       </main>
