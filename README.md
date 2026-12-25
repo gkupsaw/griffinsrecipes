@@ -19,7 +19,7 @@ A group's link contains a random 128-bit ID. Anyone who has the link can open it
 
 ## First-time setup
 
-You need AWS credentials for your account on your computer.
+You need AWS credentials for your account. `bash scripts/aws-setup.sh` does steps 1, 2 and 5 in one go, and also works in AWS CloudShell.
 
 1. Create the login pool and bucket:
 
