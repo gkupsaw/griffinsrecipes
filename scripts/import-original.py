@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
-"""One-time copy of every recipe from the original griffins-recipes site into a
-new group here. The original bucket is only read, never changed.
+"""Copies every recipe from the original griffins-recipes site into an existing
+group here. The original bucket is only read, never changed. Recipes the group
+already has are left alone, so it is safe to run again if it stops partway.
 
-Run it in AWS CloudShell: python3 scripts/import-original.py
+Run it in AWS CloudShell: python3 scripts/import-original.py "Group name"
 """
 import json
 import os
-import secrets
 import subprocess
 import sys
 import tempfile
-import time
 
 OLD_STACK = "amplify-griffinsrecipes-gkupsaw-sandbox-660bc340db"
 NEW_STACK = "amplify-griffinsrecipesgroups-prod-sandbox-59806014ab"
@@ -60,48 +59,62 @@ def write_json(bucket, key, value):
             "--cache-control", "no-cache, no-store, must-revalidate")
 
 
+def find_group(bucket, name):
+    groups = read_json(bucket, INDEX, [])
+    matches = [g for g in groups if g["name"].casefold() == name.casefold()]
+    if len(matches) != 1:
+        names = ", ".join(g["name"] for g in groups) or "none yet"
+        problem = "More than one group is" if matches else "No group is"
+        raise RuntimeError(f'{problem} called "{name}". Your groups: {names}')
+    return matches[0]
+
+
 def main():
+    if len(sys.argv) != 2:
+        raise RuntimeError("Add the group name after the script name")
     old, new = bucket_of(OLD_STACK), bucket_of(NEW_STACK)
     if old == new:
         raise RuntimeError("Both sites point at the same bucket")
+    group = find_group(new, sys.argv[1].strip())
+    gid = group["id"]
 
-    name = input("Name for the new group [Griffin's Recipes]: ").strip() or "Griffin's Recipes"
-    if any(g["name"] == name for g in read_json(new, INDEX, [])):
-        raise RuntimeError(f'A group called "{name}" already exists. Nothing was copied.')
+    old_lists = [read_json(old, f"{folder}/metadata.json", {}) for folder in LISTS]
+    # No default here: a group always has both lists, so a missing one is an error.
+    new_lists = [json.loads(aws("s3", "cp", f"s3://{new}/{folder}/{gid}/metadata.json", "-"))
+                 for folder in LISTS]
+    taken = {name for recipes in new_lists for name in recipes}
 
-    lists = {folder: read_json(old, f"{folder}/metadata.json", {}) for folder in LISTS}
-    group = secrets.token_urlsafe(16)
+    for folder in DATA:
+        recipes = {}
+        for path, size in files(old, f"{folder}/").items():
+            name, slash, file = path.partition("/")
+            if name and slash and file:
+                recipes.setdefault(name, {})[file] = size
+        for name in sorted(recipes.keys() - taken):
+            print(f"Copying {name}", flush=True)
+            target = f"{folder}/{gid}/{name}/"
+            aws("s3", "cp", f"s3://{old}/{folder}/{name}/", f"s3://{new}/{target}",
+                "--recursive", "--only-show-errors")
+            copied = files(new, target)
+            if any(copied.get(file) != size for file, size in recipes[name].items()):
+                raise RuntimeError(f'The copy of "{name}" does not match the original')
 
-    try:
-        for folder in DATA:
-            source = files(old, f"{folder}/")
-            print(f"Copying {len(source)} files from {folder}...", flush=True)
-            if source:
-                aws("s3", "cp", f"s3://{old}/{folder}/", f"s3://{new}/{folder}/{group}/",
-                    "--recursive", "--only-show-errors")
-            if files(new, f"{folder}/{group}/") != source:
-                raise RuntimeError(f"The copy of {folder} does not match the original")
-        for folder in LISTS:
-            write_json(new, f"{folder}/{group}/metadata.json", lists[folder])
-        write_json(new, f"group-info/{group}/info.json", {"name": name})
-        # The index goes last, so the group only appears once it is complete.
-        groups = read_json(new, INDEX, [])
-        created = {"id": group, "name": name, "createdMilliseconds": int(time.time() * 1000)}
-        write_json(new, INDEX, [*groups, created])
-    except BaseException:
-        print("Stopped early. Clearing the partial copy from the new site...", file=sys.stderr)
-        for folder in [*DATA, *LISTS, "group-info"]:
-            subprocess.run(["aws", "s3", "rm", f"s3://{new}/{folder}/{group}/",
-                            "--recursive", "--only-show-errors"])
-        raise
+    # The lists go last, so a recipe only shows up once its files are in place.
+    added = []
+    for folder, theirs, ours in zip(LISTS, old_lists, new_lists):
+        fresh = {name: info for name, info in theirs.items() if name not in taken}
+        if fresh:
+            write_json(new, f"{folder}/{gid}/metadata.json", {**ours, **fresh})
+        added.append(len(fresh))
 
-    public, private = (len(lists[folder]) for folder in LISTS)
-    print(f'\nAll done. "{name}" has {public} public and {private} private recipes.')
-    print(f"{SITE}/group?group={group}")
+    skipped = sorted(taken & {name for recipes in old_lists for name in recipes})
+    if skipped:
+        print(f"\nAlready in the group, left alone: {', '.join(skipped)}")
+    print(f'\nAll done. Added {added[0]} public and {added[1]} private recipes to "{group["name"]}".')
 
 
 if __name__ == "__main__":
     try:
         main()
     except (RuntimeError, KeyboardInterrupt, EOFError) as e:
-        sys.exit(f"\nNot copied: {e or 'cancelled'}")
+        sys.exit(f"\nStopped: {e or 'cancelled'}")
