@@ -2,6 +2,7 @@
 
 import { Authenticator } from "@aws-amplify/ui-react";
 import "@aws-amplify/ui-react/styles.css";
+import { Icon } from "@iconify/react";
 import { useCallback, useEffect, useState } from "react";
 import { GroupDAO } from "../datastore/group";
 import Footer from "../footer";
@@ -132,6 +133,13 @@ function AdminPanel({ signOut }: { signOut?: () => void }) {
         {message}
       </p>
 
+      {groups === null && !message && (
+        <Icon
+          icon="eos-icons:bubble-loading"
+          className="self-center"
+          style={{ fontSize: "128px" }}
+        />
+      )}
       {groups?.length === 0 && (
         <p className="text-center">No groups yet. Create one above.</p>
       )}
