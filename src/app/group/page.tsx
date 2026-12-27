@@ -180,18 +180,6 @@ export default function GroupPage() {
                     >
                       Upload or edit recipes
                     </motion.a>
-                    {access.role === "group" && (
-                      <button
-                        type="button"
-                        className="hover:underline hover:underline-offset-4"
-                        onClick={async () => {
-                          await UserDAO.signOut();
-                          window.location.reload();
-                        }}
-                      >
-                        Sign out
-                      </button>
-                    )}
                   </div>
                 )}
                 {!hasPublic && !hasPrivate && !loadFailed && (
@@ -318,6 +306,22 @@ export default function GroupPage() {
                         ))}
                     </ul>
                   </>
+                )}
+                {editor && access.role === "group" && (
+                  <motion.button
+                    type="button"
+                    className="w-fit self-center mt-8 hover:underline hover:underline-offset-4"
+                    key="signout"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.5 }}
+                    onClick={async () => {
+                      await UserDAO.signOut();
+                      window.location.reload();
+                    }}
+                  >
+                    Sign out
+                  </motion.button>
                 )}
                 {!editor && (
                   <motion.div
