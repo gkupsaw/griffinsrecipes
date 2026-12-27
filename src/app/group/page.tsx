@@ -44,10 +44,11 @@ export default function GroupPage() {
     string,
     Recipe[]
   > | null>(null);
-  const [privateRecipes, setPrivateRecipes] = useState<Record<
-    string,
-    Recipe[]
-  > | null>(null);
+  // Stays empty for people who can't see private recipes
+  const [privateRecipes, setPrivateRecipes] = useState<
+    Record<string, Recipe[]>
+  >({});
+  const [loadFailed, setLoadFailed] = useState(false);
   const [access, setAccess] = useState<Access>(VISITOR);
   const [hasLogin, setHasLogin] = useState(false);
 
@@ -97,28 +98,31 @@ export default function GroupPage() {
           }, {});
       }
 
-      await loadRecipes(false)
-        .then(setPublicRecipes)
-        .catch((e) => {
-          window.alert(`Could not load public recipes.`);
-          setPublicRecipes({});
+      // Load both lists before showing either, so the page never claims to be
+      // empty while private recipes are still on their way.
+      const loadOrWarn = (isPrivate: boolean) =>
+        loadRecipes(isPrivate).catch((e) => {
+          window.alert(
+            `Could not load ${isPrivate ? "private" : "public"} recipes.`,
+          );
           console.warn(e);
+          setLoadFailed(true);
+          return {};
         });
-
-      if (canEdit(currentAccess, id)) {
-        await loadRecipes(true)
-          .then(setPrivateRecipes)
-          .catch((e) => {
-            window.alert(`Could not load private recipes.`);
-            console.warn(e);
-          });
-      }
+      const [publicList, privateList] = await Promise.all([
+        loadOrWarn(false),
+        canEdit(currentAccess, id) ? loadOrWarn(true) : {},
+      ]);
+      setPublicRecipes(publicList);
+      setPrivateRecipes(privateList);
     })();
   }, []);
 
   const loading =
     groupId === null || groupName === null || publicRecipes === null;
   const editor = canEdit(access, groupId);
+  const hasPublic = Object.keys(publicRecipes ?? {}).length > 0;
+  const hasPrivate = Object.keys(privateRecipes).length > 0;
 
   if (notFound) {
     return (
@@ -190,59 +194,74 @@ export default function GroupPage() {
                     )}
                   </div>
                 )}
-                <motion.div
-                  id="Public recipes title"
-                  className="flex flex-row w-full items-stretch"
-                  key="public-title"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ duration: 0.5 }}
-                >
-                  <p className="flex-grow text-xl md:text-3xl">Public</p>
-                </motion.div>
-                <ul className={listClass}>
-                  {Object.entries(publicRecipes)
-                    .sort(([a], [b]) => sortAuthors(a, b))
-                    .map(([author, recipes], i) => (
-                      <div key={author}>
-                        <motion.div
-                          id="Public author title"
-                          className="flex flex-row w-full items-stretch mb-4"
-                          initial={{ opacity: 0 }}
-                          animate={{ opacity: 1 }}
-                          transition={{ duration: 0.5, delay: i * 0.25 }}
-                        >
-                          <p className="flex-grow text-xl">{author}</p>
-                        </motion.div>
-                        {recipes.map((recipe, j) => (
-                          <motion.li
-                            key={recipe.recipeName}
-                            className={inputClass}
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            transition={{
-                              duration: 0.5,
-                              delay: i * 0.25 + j * 0.25,
-                            }}
-                          >
-                            <a
-                              className="hover:underline hover:underline-offset-4 text-center text-xl p-8"
-                              href={recipeHref(
-                                groupId,
-                                recipe.recipeName,
-                                false,
-                              )}
-                              target="_blank"
-                              rel="noopener noreferrer"
+                {!hasPublic && !hasPrivate && !loadFailed && (
+                  <motion.p
+                    className="text-xl md:text-3xl"
+                    key="no-recipes"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.5 }}
+                  >
+                    No recipes yet!
+                  </motion.p>
+                )}
+                {hasPublic && (
+                  <>
+                    <motion.div
+                      id="Public recipes title"
+                      className="flex flex-row w-full items-stretch"
+                      key="public-title"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      transition={{ duration: 0.5 }}
+                    >
+                      <p className="flex-grow text-xl md:text-3xl">Public</p>
+                    </motion.div>
+                    <ul className={listClass}>
+                      {Object.entries(publicRecipes)
+                        .sort(([a], [b]) => sortAuthors(a, b))
+                        .map(([author, recipes], i) => (
+                          <div key={author}>
+                            <motion.div
+                              id="Public author title"
+                              className="flex flex-row w-full items-stretch mb-4"
+                              initial={{ opacity: 0 }}
+                              animate={{ opacity: 1 }}
+                              transition={{ duration: 0.5, delay: i * 0.25 }}
                             >
-                              {recipe.recipeName}
-                            </a>
-                          </motion.li>
+                              <p className="flex-grow text-xl">{author}</p>
+                            </motion.div>
+                            {recipes.map((recipe, j) => (
+                              <motion.li
+                                key={recipe.recipeName}
+                                className={inputClass}
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                transition={{
+                                  duration: 0.5,
+                                  delay: i * 0.25 + j * 0.25,
+                                }}
+                              >
+                                <a
+                                  className="hover:underline hover:underline-offset-4 text-center text-xl p-8"
+                                  href={recipeHref(
+                                    groupId,
+                                    recipe.recipeName,
+                                    false,
+                                  )}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  {recipe.recipeName}
+                                </a>
+                              </motion.li>
+                            ))}
+                          </div>
                         ))}
-                      </div>
-                    ))}
-                </ul>
-                {privateRecipes && (
+                    </ul>
+                  </>
+                )}
+                {hasPrivate && (
                   <>
                     <motion.div
                       id="Private recipes title"
