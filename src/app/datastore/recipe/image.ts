@@ -1,4 +1,10 @@
-import { copy, getUrl, remove, uploadData } from "aws-amplify/storage";
+import {
+  copy,
+  downloadData,
+  getUrl,
+  remove,
+  uploadData,
+} from "aws-amplify/storage";
 import { fileExists } from "../json";
 
 export const RecipeImageDAO = {
@@ -28,9 +34,29 @@ export const RecipeImageDAO = {
     }
   },
 
+  async download(
+    groupId: string,
+    recipeName: string,
+    isPrivate: boolean,
+  ): Promise<Blob> {
+    const { body } = await downloadData({
+      path: this.getImagePath(groupId, recipeName, isPrivate),
+    }).result;
+    return body.blob();
+  },
+
+  /** For the admin and the group's own login, because visitors cannot list. */
+  exists(
+    groupId: string,
+    recipeName: string,
+    isPrivate: boolean,
+  ): Promise<boolean> {
+    return fileExists(this.getImagePath(groupId, recipeName, isPrivate));
+  },
+
   async put(
     groupId: string,
-    recipeImage: File,
+    recipeImage: Blob,
     recipeName: string,
     isPrivate: boolean,
   ): Promise<void> {

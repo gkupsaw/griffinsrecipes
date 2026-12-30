@@ -24,6 +24,7 @@ import {
 } from "../routes";
 import { RecipeData } from "../types/recipe/data";
 import { RecipeMetaData } from "../types/recipe/metadata";
+import { CopyToGroup } from "./copy_to_group";
 
 const gray = {
   primary: "bg-gray-800",
@@ -318,6 +319,13 @@ export default function RecipePage() {
                     </motion.a>
                   </>
                 )}
+                <CopyToGroup
+                  groupId={groupId}
+                  recipeData={recipeData}
+                  recipeMetaData={recipeMetaData}
+                  hasImage={recipeImage !== null}
+                  isPrivate={isPrivate}
+                />
               </div>
             </>
           )}

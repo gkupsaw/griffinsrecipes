@@ -1,5 +1,13 @@
 import { fetchAuthSession, signIn, signOut } from "aws-amplify/auth";
-import { clearSlot, isGroupSlotActive, switchToSlot } from "./sessions";
+import {
+  activeSlot,
+  clearSlot,
+  groupsWithSavedLogin,
+  hasSavedAdminLogin,
+  isGroupSlotActive,
+  switchToSlot,
+  type Slot,
+} from "./sessions";
 
 /** Who is using the site. AWS enforces this too, so it only decides what to show. */
 export type Access =
@@ -56,6 +64,41 @@ export const UserDAO = {
       switchToSlot("main");
       throw e;
     }
+  },
+
+  /** Whether this browser has a login for a group other than this one. */
+  hasOtherGroups(groupId: string): boolean {
+    return (
+      hasSavedAdminLogin() ||
+      groupsWithSavedLogin().some((id) => id !== groupId)
+    );
+  },
+
+  /** Whether this browser has a login that covers the group. The admin's covers all of them. */
+  hasLoginFor(groupId: string): boolean {
+    return hasSavedAdminLogin() || groupsWithSavedLogin().includes(groupId);
+  },
+
+  /**
+   * Does some work with the login for another group, then goes back to this page's
+   * own login. Nothing else on the page may use AWS until it finishes.
+   */
+  async asEditorOf<T>(groupId: string, work: () => Promise<T>): Promise<T> {
+    const before = activeSlot();
+    const slots: Slot[] = [];
+    if (groupsWithSavedLogin().includes(groupId)) slots.push({ groupId });
+    if (hasSavedAdminLogin()) slots.push("main");
+    try {
+      for (const slot of slots) {
+        switchToSlot(slot);
+        if (canEdit((await readAccess(false)) ?? VISITOR, groupId)) {
+          return await work();
+        }
+      }
+    } finally {
+      switchToSlot(before);
+    }
+    throw new Error("Your sign-in for that group has expired");
   },
 
   /** Signs out of the login this page is using, and leaves the others alone. */
